@@ -161,6 +161,16 @@ export function aasVoorTien(w, k, geldig) {
 // dan haal je er later een slag mee, met een beetje geluk de laatste; en zit de rest bij je maat, dan
 // trek je die maar weg). Streng, net als doortrekken.
 export const TROEF_BEWAAR_MARGE = 40;
+
+// Rutgers afspraak: de maat van de speler komt met troef uit zolang er nog geen troef gespeeld is
+// (Rutgers potje: Noord ♣8 i.p.v. troef). Welke troef bepaalt de berekening. Streng: alleen afwijken
+// als een andere kaart minstens zoveel punten beter scoort.
+export const MAAT_UIT_MARGE = 40;
+export function maatMoetTroefUit(w) {
+  if (w.slag.length || w.spelendTeam !== team(w.speler) || w.kiezer == null || w.kiezer === w.speler) return false;
+  if (!w.hand.some((k) => k.kleur === w.troef)) return false;
+  return !w.slagen.some((s) => s.kaarten.some((x) => x.kaart.kleur === w.troef));
+}
 export function isTroefZonderNut(w, k, onbekend = onbekendeKaarten(w)) {
   return w.slag.length === 0 && k.kleur === w.troef && !troefBijTegenpartij(w, onbekend).length
     && w.hand.some((c) => c.kleur !== w.troef);
@@ -793,11 +803,11 @@ function opties(o = {}) {
   simulaties = NIVEAUS.normaal.simulaties, rng = Math.random, strategie = 'slim', eindspel = EINDSPEL_SLAGEN,
   seinGeven = true, seinLezen = true, seinFactor = SEIN_FACTOR, bekendeHanden = null, trekken = true,
   trekBonus = TREK_BONUS, seinStraf = SEIN_STRAF, seinStrafBekennen = SEIN_STRAF_BEKENNEN,
-  draaiInfo = true, vuistregels = true, marge = VUISTREGEL_MARGE, spekMarge = SPEK_MARGE, tienUitMarge = TIEN_UIT_MARGE, trekMarge = TREK_MARGE, troefUitMarge = TROEF_UIT_MARGE, troefBewaarMarge = TROEF_BEWAAR_MARGE, maatTroefMarge = MAAT_TROEF_MARGE, tienLezen = true, tienFactor = TIEN_FACTOR, slimOpties = SLIM_OPTIES, gedektRegel = true, vuistregelSet = VUISTREGELS,
+  draaiInfo = true, vuistregels = true, marge = VUISTREGEL_MARGE, spekMarge = SPEK_MARGE, tienUitMarge = TIEN_UIT_MARGE, trekMarge = TREK_MARGE, troefUitMarge = TROEF_UIT_MARGE, troefBewaarMarge = TROEF_BEWAAR_MARGE, maatTroefMarge = MAAT_TROEF_MARGE, maatUitMarge = MAAT_UIT_MARGE, tienLezen = true, tienFactor = TIEN_FACTOR, slimOpties = SLIM_OPTIES, gedektRegel = true, vuistregelSet = VUISTREGELS,
   exactVanaf = 0, exactTop = 3, exactSims = 40, netwerk = null, netVanaf = 0,
   } = o;
   return { simulaties, rng, strategie, eindspel, seinGeven, seinLezen, seinFactor, bekendeHanden, trekken, trekBonus, seinStraf, seinStrafBekennen,
-    draaiInfo, vuistregels, marge, spekMarge, tienUitMarge, trekMarge, troefUitMarge, troefBewaarMarge, maatTroefMarge, tienLezen, tienFactor, slimOpties, gedektRegel, vuistregelSet, exactVanaf, exactTop, exactSims, netwerk, netVanaf };
+    draaiInfo, vuistregels, marge, spekMarge, tienUitMarge, trekMarge, troefUitMarge, troefBewaarMarge, maatTroefMarge, maatUitMarge, tienLezen, tienFactor, slimOpties, gedektRegel, vuistregelSet, exactVanaf, exactTop, exactSims, netwerk, netVanaf };
 }
 
 // Rekent voor de gegeven kaarten de gewogen totalen uit over 'simulaties' verdelingen
@@ -951,7 +961,7 @@ export function kiesKaart(w, o = {}) {
 
 // De keuze zelf: berekening plus voorkeuren, vuistregels en de strenge regels.
 export function beslis(w, o, geldig, gemiddeld) {
-  const { vuistregels, marge, spekMarge, tienUitMarge, trekMarge, troefUitMarge, troefBewaarMarge, maatTroefMarge, gedektRegel, vuistregelSet } = opties(o);
+  const { vuistregels, marge, spekMarge, tienUitMarge, trekMarge, troefUitMarge, troefBewaarMarge, maatTroefMarge, maatUitMarge, gedektRegel, vuistregelSet } = opties(o);
   const onbekend = onbekendeKaarten(w);
   const { seinCorrectie, trekCorrectie } = correcties(w, opties(o), geldig, onbekend);
   const totaal = (i) => gemiddeld[i] + seinCorrectie[i] + trekCorrectie[i];
@@ -996,6 +1006,15 @@ export function beslis(w, o, geldig, gemiddeld) {
       }
       if (alt >= 0) best = alt;
     }
+  }
+  // Maat van de speler komt met troef uit zolang er nog geen troef gespeeld is (Rutgers afspraak).
+  if (vuistregels && maatUitMarge > 0 && geldig[best].kleur !== w.troef && maatMoetTroefUit(w)) {
+    let alt = -1;
+    for (let i = 0; i < geldig.length; i++) {
+      if (geldig[i].kleur !== w.troef || totaal(best) - totaal(i) > maatUitMarge) continue;
+      if (alt < 0 || totaal(i) > totaal(alt)) alt = i;
+    }
+    if (alt >= 0) best = alt;
   }
   // Geen troef uitkomen als niemand anders nog troef heeft, tenzij elke andere kaart duidelijk slechter is.
   if (vuistregels && troefBewaarMarge > 0 && isTroefZonderNut(w, geldig[best], onbekend)) {
