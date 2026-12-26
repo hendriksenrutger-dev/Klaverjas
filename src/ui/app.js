@@ -1043,10 +1043,47 @@ function verwerkSpel(antw) {
     l.draaiMelding = { soort: 'speelt', speler: z.laatsteDraai.speler, kleur: z.laatsteDraai.kleur };
     na(ONLINE_DRAAI_MELDING, () => { l.draaiMelding = null; teken(); });
   }
-  if (zo && z.opnieuwGedeeld > zo.opnieuwGedeeld) {
-    l.opnieuwDelen = true;
-    na(1500, () => { l.opnieuwDelen = false; teken(); });
+  if (zo && z.opnieuwGedeeld > zo.opnieuwGedeeld) onlineOpnieuwDelen(o);
+  teken();
+  planComputer();
+}
+
+// Na rondpassen: eerst "Iedereen past · opnieuw delen", dan schudden en delen zoals solo
+// (de stapel voor de deler, pakjes van 3-2-3). De computers wachten tot het delen klaar is.
+async function onlineOpnieuwDelen(o) {
+  const l = o.lokaal;
+  const weg = () => spel.online !== o;
+  l.opnieuwDelen = true;
+  teken();
+  await wacht(snel ? 0 : 1500);
+  if (weg()) return;
+  l.opnieuwDelen = false;
+  if (!snel) {
+    const deler = draaiVoor(o.spel.ik).r(o.spel.zicht.partij.deler);
+    l.delen = { zichtbaar: [0, 0, 0, 0], schudt: true };
+    teken();
+    await geluid.gereed();
+    const duur = geluid.schudden();
+    await wacht(duur ? duur * 1000 - 150 : 700);
+    if (weg()) return;
+    l.delen.schudt = false;
+    for (const [ronde, aantal] of [3, 2, 3].entries()) {
+      for (let n = 1; n <= 4; n++) {
+        const speler = (deler + n) % 4;
+        vliegPakje(speler, aantal);
+        geluid.deelTik();
+        await wacht(110);
+        if (weg()) return;
+        l.delen.zichtbaar[speler] += aantal;
+        teken();
+        await wacht(40);
+      }
+      if (ronde < 2) await wacht(120);
+    }
+    await wacht(200);
+    if (weg()) return;
   }
+  l.delen = null;
   teken();
   planComputer();
 }
@@ -1060,7 +1097,7 @@ function na(ms, f) {
 function planComputer() {
   const o = spel.online;
   const vraag = o?.spel?.computer;
-  if (!vraag) return;
+  if (!vraag || o.lokaal?.delen || o.lokaal?.opnieuwDelen) return; // na het delen opnieuw
   const sleutel = `${o.spel.zicht.zetten}-${vraag.plek}`;
   if (computerBezig === sleutel) return;
   computerBezig = sleutel;

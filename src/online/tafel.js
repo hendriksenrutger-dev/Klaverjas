@@ -57,8 +57,11 @@ export function tafelVoor(antw, lokaal = {}) {
   if (lokaal.draaiMelding) {
     fase = 'draaien';
     draaiMelding = { ...lokaal.draaiMelding, speler: r(lokaal.draaiMelding.speler) };
-  } else if (lokaal.opnieuwDelen) fase = 'opnieuwDelen';
-  const toonPotje = draaiMelding || fase === 'opnieuwDelen' ? null : potje;
+  } else if (lokaal.delen) fase = 'delen';
+  else if (lokaal.opnieuwDelen) fase = 'opnieuwDelen';
+  // De laatste slag blijft eerst even liggen, net als solo; daarna pas de uitslag.
+  else if (lokaal.getoondeSlag && (fase === 'potjeKlaar' || fase === 'partijKlaar')) fase = 'spelen';
+  const toonPotje = draaiMelding || fase === 'opnieuwDelen' || fase === 'delen' ? null : potje;
 
   return {
     scherm: 'tafel',
@@ -73,6 +76,8 @@ export function tafelVoor(antw, lokaal = {}) {
     handen: z.handen ? [0, 1, 2, 3].map((i) => z.handen[terug(i)]) : [z.hand, ...[1, 2, 3].map((i) => verborgen(aantallen[i]))],
     uitslag,
     getoondeSlag: lokaal.getoondeSlag ? slag(lokaal.getoondeSlag) : null,
+    zichtbaar: lokaal.delen?.zichtbaar ?? null,
+    schudt: lokaal.delen?.schudt ?? false,
     laatsteSlag: slagen.at(-1) ?? null,
     gekozen: lokaal.gekozen ?? null,
     nieuweKaart: lokaal.nieuweKaart ?? null,
