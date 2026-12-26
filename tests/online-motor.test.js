@@ -66,6 +66,35 @@ describe('online tafel: jij zit altijd onderaan', async () => {
   });
 });
 
+describe('online tafel: overgangen zoals solo', async () => {
+  const { tafelVoor } = await import('../src/online/tafel.js');
+  function totEindePotje() {
+    const rng = maakRng(5);
+    let s = M.start({ troefkeuze: 'verplicht' }, rng);
+    s = M.doe(s, M.aanZet(s).plek, { soort: 'troef', kleur: 'harten' });
+    while (s.fase === 'spelen') { const b = s.potje.beurt; s = M.doe(s, b, { soort: 'kaart', kaart: geldigVoor(s.potje, b)[0] }); }
+    return s;
+  }
+  test('laatste slag: eerst blijft de slag liggen, daarna pas de uitslag', () => {
+    const s = totEindePotje();
+    assert.equal(s.fase, 'potjeKlaar');
+    const z = M.zicht(s, 0);
+    const laatste = z.potje.slagen.at(-1).kaarten;
+    const tijdens = tafelVoor({ zicht: z, namen: ['A', 'B', 'C', 'D'], ik: 0 }, { getoondeSlag: laatste });
+    assert.equal(tijdens.fase, 'spelen');
+    assert.equal(tijdens.getoondeSlag.length, 4);
+    const daarna = tafelVoor({ zicht: z, namen: ['A', 'B', 'C', 'D'], ik: 0 }, {});
+    assert.equal(daarna.fase, 'potjeKlaar');
+  });
+  test('opnieuw delen: tijdens het delen fase "delen", zonder potje, met de zichtbare kaarten', () => {
+    const s = M.start({}, maakRng(9));
+    const t = tafelVoor({ zicht: M.zicht(s, 1), namen: ['A', 'B', 'C', 'D'], ik: 1 }, { delen: { zichtbaar: [3, 3, 0, 0], schudt: false } });
+    assert.equal(t.fase, 'delen');
+    assert.equal(t.potje, null);
+    assert.deepEqual(t.zichtbaar, [3, 3, 0, 0]);
+  });
+});
+
 describe('wegvallen', () => {
   test('de maker rekent; is hij weg, dan de eerste speler die er nog is', () => {
     const mensen = [{ plek: 0, maker: true, afwezig: false }, { plek: 2, maker: false, afwezig: false }, { plek: 3, maker: false, afwezig: false }];
